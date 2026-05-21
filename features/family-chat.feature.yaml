@@ -35,7 +35,9 @@ components:
       5: >
         Messages are displayed in chronological order with timestamps.
         The UI supports standard chat affordances: scroll to load older
-        messages, typing indicator, error states.
+        messages, typing indicator, error states. Each message has a
+        stable anchor ID that can be linked to directly, allowing the
+        UI to scroll to and highlight a specific message on navigation.
       6: >
         Agent responses are streamed token-by-token in real-time using
         server-sent events (SSE). The user sees the response appear as
