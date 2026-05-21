@@ -1,7 +1,7 @@
 feature:
   name: family-chat
   product: family-agent-platform
-  draft: true
+  draft: false
   description: >
     Per-user agent chat with persistent conversation history. Each user
     (managed or manager) has their own private session with the agent.
