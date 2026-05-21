@@ -1,0 +1,138 @@
+feature:
+  name: family-chat
+  product: family-agent-platform
+  draft: true
+  description: >
+    Per-user agent chat with persistent conversation history. Each user
+    (managed or manager) has their own private session with the agent.
+    Managers additionally have a query interface to ask natural-language
+    questions about their children's activity. No direct joining or
+    participation in a child's conversation — only retrospective queries.
+
+    Requires the family-accounts feature: all chat is scoped within a
+    family, and visibility follows the managed/manager tier rules.
+
+components:
+  CHAT:
+    name: Agent Chat
+    description: The core chat interface between a user and the AI agent
+    requirements:
+      1: >
+        Any authenticated user in a family can start a new conversation
+        with the agent. The chat is private to them (subject to tier
+        visibility rules from family-accounts).
+      2: >
+        Every message (user and agent) is persisted to the database
+        immediately. On each request, the full conversation history is
+        reconstructed and injected as context for the agent's response.
+      3: >
+        The agent responds in the same language the user wrote in.
+        Responses are plain text with optional markdown formatting.
+      4: >
+        Conversations are continuous — there is no session expiry.
+        A user can return days later and the agent remembers the full
+        history.
+      5: >
+        Messages are displayed in chronological order with timestamps.
+        The UI supports standard chat affordances: scroll to load older
+        messages, typing indicator, error states.
+      6: >
+        Agent responses are streamed token-by-token in real-time using
+        server-sent events (SSE). The user sees the response appear as
+        it is generated, not as a single block after completion.
+      7: >
+        The agent's system prompt identifies it as a helpful AI assistant
+        operating within a family platform. The system prompt is fixed
+        for MVP — per-family customization is a future feature.
+      8: >
+        A user can have multiple conversation threads with the agent.
+        Each thread has its own independent history and context window.
+        The agent's identity and system prompt are consistent across
+        all threads — the user has one main agent, not separate bots.
+
+  QUERY:
+    name: Manager Query Interface
+    description: Natural-language querying of a child's chat history by their manager
+    requirements:
+      1: >
+        A manager can ask natural-language questions about any child
+        assigned to them as a parent. The agent analyzes the child's
+        full conversation history and answers from it.
+      2: >
+        Example query types: "Have any of my kids mentioned harming
+        themselves?", "What has John been researching lately?",
+        "Summarize Sarah's activity for last month", "Give me a list of
+        topics I could use as conversation starters with John."
+      3: >
+        The query response is delivered as a single answer, not an
+        interactive conversation. Follow-up questions create a new query
+        context.
+      4: >
+        The query endpoint does NOT expose the child's raw conversation
+        history to the manager. The agent answers based on the history
+        but does not regurgitate it verbatim unless the query explicitly
+        asks for it (e.g., "Show me the messages where Sarah mentioned
+        school").
+      5: >
+        A manager can query across multiple children at once ("Have any
+        of my kids mentioned...?").
+      6: >
+        Queries are logged for audit purposes: who asked, which child,
+        what question, the agent's response, and a timestamp.
+      7: >
+        The QUERY endpoint shares the same rate limit as the chat
+        endpoint: 30 requests per minute per user.
+
+  INFRA:
+    name: Chat Infrastructure
+    description: Storage, performance, and reliability for the chat system
+    requirements:
+      1: >
+        Messages are stored in Supabase PostgreSQL with the following
+        schema: conversation_id, user_id, role (user/assistant), content,
+        created_at. Indexed by user_id + created_at for chronological
+        retrieval.
+      2: >
+        Row-Level Security (RLS) enforces chat visibility: a user sees
+        only their own messages. Manager access to child histories flows
+        through the QUERY endpoint, not direct table access.
+      3: >
+        Message history for a managed user is retained even after the
+        parent/child assignment is removed, so new parents can see
+        historical activity.
+      4: >
+        The chat API endpoint is rate-limited to 30 messages per minute
+        per user to prevent abuse. Rate limit state is tracked in
+        Supabase KV or in-memory with a TTL.
+      5: >
+        The agent's LLM provider is configurable per deployment via
+        environment variable. Default: Venice.ai with DeepSeek V4 Flash
+        for cost-effective operation. Pro model may be used at operator
+        discretion for higher-quality responses.
+      6: >
+        Messages cannot be deleted or edited by any user, including
+        managers. This preserves the integrity of the audit trail for
+        parental oversight purposes.
+      7: >
+        If an SSE stream fails before the response is fully delivered,
+        the partial response is discarded entirely. No partial message
+        is saved to the database. The user sees an error state and can
+        re-submit their message, which starts a fresh response.
+
+constraints:
+  COST:
+    name: Cost Management
+    description: Keeping LLM API costs predictable
+    requirements:
+      1: >
+        Each chat request reconstructs the conversation history and
+        sends it as context. To fit within the model's context window,
+        the oldest messages may be dropped from the LLM prompt. All
+        original messages remain stored in the database indefinitely
+        and are available for manager queries and audit purposes.
+      2: >
+        Manager queries that span multiple children are batched into a
+        single LLM call where possible, not one call per child.
+      3: >
+        A warning is shown in the UI when a conversation approaches cost
+        thresholds (e.g., very long history requiring summarization).
