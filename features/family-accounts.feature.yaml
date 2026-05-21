@@ -27,8 +27,10 @@ components:
         A user can join a family by providing a valid invite code. Joining
         creates them as a managed ("child") user by default.
       4: >
-        A user can belong to exactly one family at a time. Leaving or being
-        removed from a family frees them to join another.
+        A user can belong to exactly one family at a time. Users cannot
+        voluntarily leave a family. Only admins can remove users from
+        the family. [Future: add account data export for users who want
+        to move their context to a new family.]
       5: >
         Admins can remove any user from the family except other admins.
         Removing an admin requires another admin to demote them first.
@@ -58,11 +60,21 @@ components:
         Admins can promote any managed user to manager at any time.
       7: >
         An admin-initiated demotion of a manager to managed requires that
-        manager's explicit approval. Until approved, the demotion request
-        is pending. The user retains manager status until they approve.
+        manager's explicit approval. Before initiating the demotion, the
+        system checks if the manager is the only parent for any managed
+        user. If so, the demotion is blocked with an alert showing the
+        impact. If the manager is a parent (but not the only parent),
+        an impact summary is displayed and the admin must confirm before
+        proceeding. Once initiated, the request is pending. The admin
+        can cancel the pending request. Requests do not expire. The
+        manager retains full manager status and capabilities until they
+        approve the demotion.
       8: >
         A manager can voluntarily demote themselves to managed at any
-        time without approval.
+        time. The same parent-impact check applies: if they are the only
+        parent for any child, the demotion is blocked with an impact
+        alert. If they have children but are not the sole parent for any,
+        they see an impact summary and must confirm before proceeding.
       9: >
         The family creator (first admin) cannot be demoted or removed.
         This account is the root of the family.
@@ -97,5 +109,8 @@ constraints:
         A managed user is informed at sign-up and periodically thereafter
         that their conversations are visible to their parents.
       4: >
-        All data at rest is encrypted. Audit logs of access events are
-        retained for 90 days.
+        A manager can see the full family roster: all members, their
+        tiers, and all parent/child assignments.
+      5: >
+        Conversation history is retained indefinitely. There is no
+        automatic deletion of chat data.
