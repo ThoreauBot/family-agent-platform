@@ -1,7 +1,7 @@
 feature:
   name: family-accounts
   product: family-agent-platform
-  draft: true
+  draft: false
   description: >
     Family organization and user account system. A "family" is an organizational
     unit of users who share an agent instance. Users have roles that determine
